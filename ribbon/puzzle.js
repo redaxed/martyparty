@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const heading = document.querySelector('h1');
-const portraitKey = 'portrait-dec25-v3';
-const searchKey = 'words-dec25-v3';
+const portraitKey = 'portrait-dec25-v4';
+const searchKey = 'words-dec25-v4';
 function save(key, data) {
   try { sessionStorage.setItem(key, JSON.stringify(data)); } catch {}
 }
@@ -16,12 +16,28 @@ function title(text) {
 
 // Identity follows the piece through swaps. Only an upright piece in its own
 // square locks, so there is always a legal move for the remaining pieces.
-const order = [0, 10, 7, 3, 13, 1, 8, 5, 2, 11, 4, 14, 12, 9, 6, 15];
-const angles = [0, 1, 0, 0, 2, 0, 3, 0, 0, 1, 0, 3, 0, 0, 2, 0];
+const order = [
+   0,  5, 13, 17,  4,
+  21, 14,  3, 12,  1,
+  18,  8, 15, 16, 22,
+   6,  2, 10,  7, 23,
+  20, 19,  9, 11, 24
+];
+const angles = [
+  0, 0, 3, 3, 0,
+  0, 0, 0, 0, 3,
+  0, 1, 0, 2, 2,
+  2, 0, 0, 0, 0,
+  0, 1, 3, 1, 0
+];
+const side = Math.sqrt(order.length);
+const stride = 100 / (side - 1);
+$('board').style.setProperty('--side', side);
+$('progress').max = order.length;
 const restored = read(portraitKey);
-const pieces = Array.isArray(restored) && restored.length === 16 &&
+const pieces = Array.isArray(restored) && restored.length === order.length &&
   restored.every(p => p && order.includes(p.id) && Number.isInteger(p.turns) && p.turns >= 0) &&
-  new Set(restored.map(p => p.id)).size === 16
+  new Set(restored.map(p => p.id)).size === order.length
   ? restored : order.map((id, i) => ({id, turns:angles[i]}));
 const correct = (p, i) => i === p.id && p.turns % 4 === 0;
 let selected = null;
@@ -40,7 +56,7 @@ function paint() {
   pieces.forEach((p, i) => {
     const tile = tiles[i];
     const image = tile.firstElementChild;
-    image.style.backgroundPosition = (p.id % 4 * 100 / 3) + '% ' + (Math.floor(p.id / 4) * 100 / 3) + '%';
+    image.style.backgroundPosition = (p.id % side * stride) + '% ' + (Math.floor(p.id / side) * stride) + '%';
     image.style.transform = 'rotate(' + p.turns * 90 + 'deg)';
     tile.disabled = correct(p, i);
     tile.setAttribute('aria-pressed', String(selected === i));
@@ -48,8 +64,9 @@ function paint() {
     tile.classList.remove('marked');
   });
   const placed = pieces.filter(correct).length;
-  $('count').textContent = placed + ' of 16 fixed';
-  if (placed < 16) {
+  $('count').textContent = placed + ' of ' + pieces.length + ' fixed';
+  $('progress').value = placed;
+  if (placed < pieces.length) {
     if (mode === 'swap' && pieces.every((p, i) => p.id === i)) $('tip').textContent = 'All in place! Use Turn to straighten them.';
     return;
   }
@@ -97,14 +114,6 @@ $('nudge').onclick = () => {
     tiles[pieces.findIndex((p, i) => !correct(p, i))].classList.add('marked');
     $('tip').textContent = 'Turn the gold square until it locks.';
   }
-};
-$('peek').onclick = () => {
-  const preview = $('photo').hidden;
-  $('board').hidden = preview;
-  $('photo').hidden = !preview;
-  $('tools').classList.toggle('preview', preview);
-  $('peek').setAttribute('aria-pressed', String(preview));
-  $('peek').textContent = preview ? 'Back to puzzle' : 'Peek at photo';
 };
 
 // No two words share a square. Unused letters in reading order form the clue.
