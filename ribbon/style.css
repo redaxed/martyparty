@@ -30,7 +30,7 @@ button,summary{font:inherit;color:inherit;cursor:pointer;touch-action:manipulati
 button{appearance:none;padding:0;border:0}
 button:focus-visible,summary:focus-visible{outline:3px solid #389ae9;outline-offset:2px;z-index:1}
 .tile{position:relative;overflow:hidden;background:#15454a;border-radius:3px;isolation:isolate}
-.tile span{display:block;position:absolute;inset:0;background:url(portrait.svg) no-repeat;background-size:calc(100% * var(--side)) calc(100% * var(--side))}
+.tile span{display:block;position:absolute;inset:0;background:url(portrait.svg?v=5) no-repeat;background-size:calc(100% * var(--side)) calc(100% * var(--side))}
 .tile[aria-pressed=true]:after,.tile.marked:after{content:'';position:absolute;inset:0;border:4px solid #fff;border-radius:4px;box-shadow:inset 0 0 0 3px var(--red)}
 .tile.marked:after{border-color:#ffcb30;box-shadow:inset 0 0 0 2px #72401b}
 .tile:disabled{opacity:1;cursor:default}
