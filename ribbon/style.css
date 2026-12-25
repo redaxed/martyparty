@@ -46,7 +46,35 @@ figcaption{display:flex;align-items:center;justify-content:space-between;gap:4px
 .solved figcaption,.solved #direction{display:none}
 #note{margin:26px auto 0;max-width:350px;outline:none;font-size:1.12rem}
 h2{color:var(--gold);font-size:1.7rem}
-summary{font-size:.95rem;padding:12px;color:var(--cream);text-decoration:underline;text-underline-offset:4px}
-details{color:var(--gold)}
 @media(prefers-reduced-motion:reduce){.tile span{transition:none}}
 @media(max-height:610px){main{padding-block:12px}h1{font-size:2rem;margin:3px 0}figure{margin-top:12px}}
+
+#next{margin:26px auto 0;font-size:1.06rem}
+#flip,#hint{padding:10px 20px;min-height:44px;border-radius:28px;color:var(--ink);background:var(--gold);font-size:1rem}
+#flip{margin-top:16px}
+#search{margin:auto;width:min(100%,max(276px,48svh),376px)}
+#rules{font-size:clamp(.9rem,4vw,1.05rem)}
+#words{display:grid;grid-template-columns:repeat(3,1fr);list-style:none;padding:0;gap:4px 8px;margin:15px auto}
+#words li{color:var(--gold);font-size:.98rem;letter-spacing:.08em}
+#words .found{color:#cbe1cd;text-decoration:line-through;text-decoration-thickness:2px}
+#letters{
+  display:grid;grid-template-columns:repeat(6,1fr);background:var(--cream);padding:6px;
+  border-radius:9px;box-shadow:0 5px #e6d3ab,0 13px 23px #03272044;
+}
+#letters button{
+  aspect-ratio:1;position:relative;color:var(--ink);background:none;border:1px solid #0c413b17;
+  font:bold clamp(1.2rem,5.8vw,1.6rem)/1 DM,system-ui,sans-serif;border-radius:5px;
+}
+#letters button[aria-pressed=true]{color:white;background:var(--red)}
+#letters button:disabled{opacity:1;color:#547873;cursor:default;-webkit-text-fill-color:currentColor}
+#letters .across,#letters .down{background:#d4e5d8;border-color:transparent;border-radius:0}
+.across:after,.down:after{content:"";position:absolute;background:#26635494}
+.across:after{height:3px;left:-1px;right:-1px;top:calc(50% - 1px)}
+.down:after{width:3px;top:-1px;bottom:-1px;left:calc(50% - 1px)}
+#message{margin:17px -5px 8px;min-height:1.55em;font-size:clamp(.86rem,3.8vw,1rem)}
+#hint{background:transparent;color:var(--gold);text-decoration:underline;text-underline-offset:4px}
+.finished #words,.finished #controls,.finished #rules{display:none}
+.finished #letters{margin-top:16px}
+#letters .spare:disabled{color:var(--ink);background:var(--gold)}
+#note h2{font-size:clamp(1.5rem,7.2vw,2rem)}
+@media(max-height:640px){#words{margin-block:7px}#message{margin:10px -6px 0}#note{margin-top:14px}}
