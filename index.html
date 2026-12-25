@@ -8,16 +8,16 @@
   <meta name="theme-color" content="#0c413b">
   <title>Special delivery · Julian &amp; Momo</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/ribbon/style.css?v=2">
+  <link rel="stylesheet" href="/ribbon/style.css?v=3">
   <link rel="preload" href="/ribbon/portrait.svg" as="image">
-  <script src="/ribbon/puzzle.js?v=2" defer></script>
+  <script src="/ribbon/puzzle.js?v=3" defer></script>
 </head>
 <body>
   <main>
     <header>
       <p class="byline">Julian &amp; Momo</p>
-      <h1>Fix our photo</h1>
-      <p id="direction">Tap each square until our<br> portrait is right side up.</p>
+      <h1 tabindex="-1">Fix our photo</h1>
+      <p id="direction">We saved the corners. Swap the pieces<br> and turn the crooked ones upright.</p>
     </header>
     <figure>
       <div id="board" role="group" aria-label="Portrait puzzle"></div>
@@ -27,17 +27,26 @@
         <button id="peek" type="button" aria-pressed="false">Peek at photo</button>
       </figcaption>
     </figure>
+    <div id="tools">
+      <div id="modes" role="group" aria-label="Choose how to move pieces">
+        <button id="swap" aria-pressed="true">⇄ Swap</button>
+        <button id="turn" aria-pressed="false">↻ Turn</button>
+      </div>
+      <p id="tip" role="status">Tap two pieces to trade places.</p>
+      <button id="nudge">Show one move</button>
+    </div>
     <section id="next" hidden>
       <p>We wrote your next clue on the back.<br>Then we walked all over it.</p>
       <button id="flip" type="button">Flip the photo</button>
     </section>
     <section id="search" hidden>
-      <p id="rules">Tap each word’s first and last letters.<br>Look across → or down ↓</p>
+      <p id="rules">Tap both ends of ten words. Try diagonals and backwards, too.</p>
       <ul id="words" aria-label="Words to cross out"></ul>
       <div id="letters" role="group" aria-label="Word search" aria-describedby="rules"></div>
       <div id="controls">
         <p id="message" role="status"></p>
-        <button id="hint" type="button">Show a starting letter</button>
+        <ul id="riddles" aria-label="Solve these four clues to find the remaining words"></ul>
+        <button id="hint" type="button">Give me a hint</button>
       </div>
       <div id="note" tabindex="-1" hidden>
         <h2></h2>
