@@ -1,124 +1,160 @@
-const board = document.querySelector('#board');
-const count = document.querySelector('#count');
-const peek = document.querySelector('#peek');
-const photo = document.querySelector('#photo');
-const note = document.querySelector('#note');
-const key = 'portrait-dec25-v2';
-const initial = [2, 3, 1, 2, 0, 3, 2, 1, 2];
-let turns = initial.slice();
-
-try {
-  const saved = JSON.parse(sessionStorage.getItem(key));
-  if (Array.isArray(saved) && saved.length === initial.length &&
-    saved.every((n, i) => Number.isInteger(n) && n >= initial[i] && n <= (initial[i] ? 4 : 0))) {
-    turns = saved;
-  }
-} catch { /* Private browsers can still play without storage. */ }
-
-function showPhoto(visible) {
-  board.hidden = visible;
-  photo.hidden = !visible;
-  peek.setAttribute('aria-pressed', String(visible));
-  peek.textContent = visible ? 'Back to puzzle' : 'Peek at photo';
+const $ = id => document.getElementById(id);
+const heading = document.querySelector('h1');
+const portraitKey = 'portrait-dec25-v3';
+const searchKey = 'words-dec25-v3';
+function save(key, data) {
+  try { sessionStorage.setItem(key, JSON.stringify(data)); } catch {}
 }
-
-function update() {
-  const remaining = turns.filter(n => n % 4).length;
-  count.textContent = remaining === 1 ? '1 tile left' : remaining + ' tiles left';
-  if (remaining) return;
-  showPhoto(true);
-  document.body.classList.add('solved');
-  document.querySelector('h1').textContent = 'There we are!';
-  document.querySelector('#next').hidden = false;
-  document.querySelector('#flip').focus({preventScroll:true});
+function read(key) {
+  try { return JSON.parse(sessionStorage.getItem(key)); } catch { return null; }
+}
+function title(text) {
+  heading.textContent = text;
+  heading.focus({preventScroll:true});
   window.scrollTo(0, 0);
 }
 
-turns.forEach((_, i) => {
+// Identity follows the piece through swaps. Only an upright piece in its own
+// square locks, so there is always a legal move for the remaining pieces.
+const order = [0, 10, 7, 3, 13, 1, 8, 5, 2, 11, 4, 14, 12, 9, 6, 15];
+const angles = [0, 1, 0, 0, 2, 0, 3, 0, 0, 1, 0, 3, 0, 0, 2, 0];
+const restored = read(portraitKey);
+const pieces = Array.isArray(restored) && restored.length === 16 &&
+  restored.every(p => p && order.includes(p.id) && Number.isInteger(p.turns) && p.turns >= 0) &&
+  new Set(restored.map(p => p.id)).size === 16
+  ? restored : order.map((id, i) => ({id, turns:angles[i]}));
+const correct = (p, i) => i === p.id && p.turns % 4 === 0;
+let selected = null;
+let mode = 'swap';
+
+const tiles = pieces.map((_, i) => {
   const tile = document.createElement('button');
   tile.className = 'tile';
-  const piece = document.createElement('span');
-  piece.style.backgroundPosition = (i % 3 * 50) + '% ' + (Math.floor(i / 3) * 50) + '%';
-  tile.append(piece);
-  board.append(tile);
-
-  function paint() {
-    piece.style.transform = 'rotate(' + (turns[i] * 90) + 'deg)';
-    tile.disabled = turns[i] % 4 === 0;
-    tile.setAttribute('aria-label', 'Tile ' + (i + 1) + (tile.disabled ? ', fixed' : ', turn clockwise'));
-  }
-  tile.addEventListener('click', () => {
-    if (tile.disabled) return;
-    turns[i]++;
-    try { sessionStorage.setItem(key, JSON.stringify(turns)); } catch {}
-    paint();
-    update();
-  });
-  paint();
+  tile.append(document.createElement('span'));
+  tile.addEventListener('click', () => play(i));
+  $('board').append(tile);
+  return tile;
 });
-peek.addEventListener('click', () => showPhoto(photo.hidden));
-update();
 
-// Each word uses its own letters. The untouched squares carry the message.
-const rows = ['UNPHAT', 'DEURSM', 'THRETO', 'BERDAM', 'SNOWRO', 'JULIAN'];
-const grid = rows.join('');
-const words = ['JULIAN', 'MOMO', 'HAT', 'PURR', 'SNOW', 'STAR'];
-const side = rows.length;
-const search = document.querySelector('#search');
-const message = document.querySelector('#message');
-const heading = document.querySelector('h1');
-const searchKey = 'words-dec25';
-const found = new Set();
-const paths = new Map();
-let first = null;
-
-for (const word of words) {
-  const label = document.createElement('li');
-  label.textContent = word;
-  document.querySelector('#words').append(label);
-  for (const step of [1, side]) {
-    for (let start = 0; start < grid.length; start++) {
-      if (step === 1 && start % side + word.length > side) continue;
-      const cells = Array.from(word, (_, k) => start + k * step);
-      if (cells.map(i => grid[i]).join('') === word) {
-        paths.set(word, {cells, label, direction:step === 1 ? 'across' : 'down'});
-      }
-    }
+function paint() {
+  pieces.forEach((p, i) => {
+    const tile = tiles[i];
+    const image = tile.firstElementChild;
+    image.style.backgroundPosition = (p.id % 4 * 100 / 3) + '% ' + (Math.floor(p.id / 4) * 100 / 3) + '%';
+    image.style.transform = 'rotate(' + p.turns * 90 + 'deg)';
+    tile.disabled = correct(p, i);
+    tile.setAttribute('aria-pressed', String(selected === i));
+    tile.setAttribute('aria-label', 'Piece ' + (i + 1) + (tile.disabled ? ', fixed' : ', ' + mode));
+    tile.classList.remove('marked');
+  });
+  const placed = pieces.filter(correct).length;
+  $('count').textContent = placed + ' of 16 fixed';
+  if (placed < 16) {
+    if (mode === 'swap' && pieces.every((p, i) => p.id === i)) $('tip').textContent = 'All in place! Use Turn to straighten them.';
+    return;
   }
+  $('board').hidden = true;
+  $('photo').hidden = false;
+  document.body.classList.add('solved');
+  $('next').hidden = false;
+  title('There we are!');
 }
 
+function setMode(value) {
+  selected = null;
+  mode = value;
+  for (const name of ['turn', 'swap']) $(name).setAttribute('aria-pressed', String(mode === name));
+  $('tip').textContent = mode === 'turn' ? 'Tap a piece to turn it clockwise.' : 'Tap two pieces to trade places.';
+  paint();
+}
+function play(i) {
+  if (mode === 'turn') {
+    pieces[i].turns++;
+  } else if (selected === null) {
+    selected = i;
+    const partner = tiles[i].classList.contains('marked') && tiles.find(t => t !== tiles[i] && t.classList.contains('marked'));
+    paint();
+    if (partner) partner.classList.add('marked');
+    $('tip').textContent = 'Tap its partner, or tap again to cancel.';
+    return;
+  } else {
+    [pieces[i], pieces[selected]] = [pieces[selected], pieces[i]];
+  }
+  save(portraitKey, pieces);
+  setMode(mode);
+}
+$('swap').onclick = () => setMode('swap');
+$('turn').onclick = () => setMode('turn');
+$('nudge').onclick = () => {
+  const i = pieces.findIndex((p, i) => p.id !== i);
+  if (i >= 0) {
+    setMode('swap');
+    tiles[i].classList.add('marked');
+    tiles[pieces[i].id].classList.add('marked');
+    $('tip').textContent = 'Swap the two gold squares.';
+  } else {
+    setMode('turn');
+    tiles[pieces.findIndex((p, i) => !correct(p, i))].classList.add('marked');
+    $('tip').textContent = 'Turn the gold square until it locks.';
+  }
+};
+$('peek').onclick = () => {
+  const preview = $('photo').hidden;
+  $('board').hidden = preview;
+  $('photo').hidden = !preview;
+  $('tools').classList.toggle('preview', preview);
+  $('peek').setAttribute('aria-pressed', String(preview));
+  $('peek').textContent = preview ? 'Back to puzzle' : 'Peek at photo';
+};
+
+// No two words share a square. Unused letters in reading order form the clue.
+const grid = ['URIBBONS', 'NSTARSRN', 'RRUPLEBA', 'DEREKTEI',
+  'THISEALL', 'BGIEDHLU', 'HHMOMOSJ', 'WSNETTIM'].join('');
+const entries = [
+  ['JULIAN', 55, -8], ['MOMO', 50, 1], ['RIBBON', 1, 1],
+  ['HAT', 45, -8], ['BELLS', 22, 8], ['STAR', 9, 1],
+  ['PURR', 19, -1, 'Our little motor starts when you pet us.'],
+  ['WHISKERS', 56, -7, 'They twitch beside our noses.'],
+  ['MITTENS', 63, -1, 'Four fingers share one pocket.'],
+  ['SLEIGH', 13, 7, 'Santa parks this on the roof.']
+].map(([word, start, step, riddle]) => {
+  const label = document.createElement('li');
+  $(riddle ? 'riddles' : 'words').append(label);
+  label.textContent = riddle ? riddle + ' (' + word.length + ')' : word;
+  return {word, label, cells:Array.from(word, (_, i) => start + i * step)};
+});
+const found = new Set();
+let first = null;
+let hint = null;
 const letters = Array.from(grid, (letter, i) => {
   const button = document.createElement('button');
-  button.type = 'button';
   button.textContent = letter;
-  button.setAttribute('aria-label', letter + ', row ' + (Math.floor(i / side) + 1) + ', column ' + (1 + i % side));
+  button.setAttribute('aria-label', letter + ', row ' + (Math.floor(i / 8) + 1) + ', column ' + (1 + i % 8));
   button.setAttribute('aria-pressed', 'false');
-  button.addEventListener('click', () => choose(i));
-  document.querySelector('#letters').append(button);
+  button.onclick = () => choose(i);
+  $('letters').append(button);
   return button;
 });
 
-function selectLetter(i) {
+function select(i) {
   if (first !== null) letters[first].setAttribute('aria-pressed', 'false');
   first = i;
   if (i !== null) letters[i].setAttribute('aria-pressed', 'true');
 }
-
-function mark(word) {
-  const {cells, label, direction} = paths.get(word);
+function mark(entry) {
+  const {cells, label, word} = entry;
   found.add(word);
   label.className = 'found';
-  label.setAttribute('aria-label', word + ', found');
+  label.textContent = word + ' ✓';
   for (const i of cells) {
     letters[i].disabled = true;
-    letters[i].className = direction;
+    letters[i].className = 'crossed';
   }
 }
-
 function progress() {
-  const left = words.length - found.size;
+  const left = entries.length - found.size;
   if (left) {
-    message.textContent = left === 1 ? 'One word left!' : left + ' words left. The spare letters are your clue.';
+    $('message').textContent = left === 1 ? 'One word left!' : left + ' words left. Look for these answers, too.';
     return;
   }
   const extra = letters.filter(button => !button.disabled);
@@ -128,59 +164,60 @@ function progress() {
     button.className = 'spare';
   }
   document.body.classList.add('finished');
-  heading.textContent = 'Read what’s left';
-  note.querySelector('h2').textContent = [answer.slice(0, 5), answer.slice(5, 8), answer.slice(8)].join(' ');
-  note.hidden = false;
-  note.focus({preventScroll:true});
-  window.scrollTo(0, 0);
+  $('note').querySelector('h2').textContent = [answer.slice(0, 5), answer.slice(5, 8), answer.slice(8)].join(' ');
+  $('note').hidden = false;
+  title('Read what’s left');
 }
-
 function choose(i) {
   if (first === null) {
-    selectLetter(i);
-    message.textContent = 'Now tap the other end of the word.';
+    select(i);
+    $('message').textContent = 'Now tap the other end of the word.';
     return;
   }
-  const from = Math.min(first, i);
-  const to = Math.max(first, i);
-  selectLetter(null);
-  if (from === to) return progress();
-  for (const [word, {cells}] of paths) {
-    if (cells[0] !== from || cells.at(-1) !== to) continue;
-    mark(word);
-    try { sessionStorage.setItem(searchKey, JSON.stringify([...found])); } catch {}
-    progress();
+  const start = first;
+  select(null);
+  if (i === start) return progress();
+  const hit = entries.find(({cells}) =>
+    (cells[0] === start && cells.at(-1) === i) || (cells[0] === i && cells.at(-1) === start));
+  if (!hit) {
+    $('message').textContent = 'Try again. Tap just the two ends.';
     return;
   }
-  message.textContent = 'Try again. Tap just the two ends.';
+  mark(hit);
+  hint = null;
+  $('hint').textContent = 'Give me a hint';
+  save(searchKey, [...found]);
+  progress();
 }
-
-document.querySelector('#hint').addEventListener('click', () => {
-  const word = words.find(word => !found.has(word));
-  const {cells, direction} = paths.get(word);
-  selectLetter(cells[0]);
-  message.textContent = 'Find ' + word + ' going ' + direction + '. Tap its last letter.';
-});
+$('hint').onclick = () => {
+  const entry = entries.find(({word}) => !found.has(word));
+  const {word, cells} = entry;
+  if (hint === entry) {
+    select(cells[0]);
+    const arrow = {'1':'→', '-1':'←', '8':'↓', '-8':'↑', '-7':'↗', '7':'↙'}[cells[1] - cells[0]];
+    $('message').textContent = word + ' goes ' + arrow + ' from the red square. Tap its end.';
+  } else {
+    hint = entry;
+    select(null);
+    $('message').textContent = 'Look for ' + word + ' in the grid.';
+    $('hint').textContent = 'Show the first letter';
+  }
+};
 
 function flip() {
   document.querySelector('figure').hidden = true;
-  document.querySelector('#next').hidden = true;
-  search.hidden = false;
-  heading.textContent = 'Cross us out';
-  heading.tabIndex = -1;
-  heading.focus({preventScroll:true});
-  window.scrollTo(0, 0);
+  $('next').hidden = true;
+  $('search').hidden = false;
+  title('Cross us out');
   progress();
 }
-document.querySelector('#flip').addEventListener('click', () => {
-  try { sessionStorage.setItem(searchKey, '[]'); } catch {}
+$('flip').onclick = () => {
+  save(searchKey, []);
   flip();
-});
-if (document.body.classList.contains('solved')) {
-  let saved;
-  try { saved = JSON.parse(sessionStorage.getItem(searchKey)); } catch {}
-  if (Array.isArray(saved)) {
-    for (const word of saved) if (paths.has(word)) mark(word);
-    flip();
-  }
+};
+paint();
+const saved = read(searchKey);
+if (pieces.every(correct) && Array.isArray(saved)) {
+  for (const entry of entries) if (saved.includes(entry.word)) mark(entry);
+  flip();
 }
